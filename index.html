@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IT Asset Management System</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+    header{background:#1e293b;border-bottom:1px solid #334155;padding:16px 32px;display:flex;align-items:center;gap:12px}
+    header h1{font-size:1.4rem;color:#a78bfa}
+    .topbar{background:#1e293b;padding:12px 32px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #334155}
+    .topbar input,.topbar select{padding:8px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:0.9rem;outline:none}
+    .topbar input:focus,.topbar select:focus{border-color:#a78bfa}
+    .btn{padding:8px 18px;border-radius:6px;border:none;font-weight:600;font-size:0.88rem;cursor:pointer;transition:opacity 0.2s}
+    .btn-primary{background:#a78bfa;color:#1e0a3c}.btn-primary:hover{opacity:0.85}
+    .btn-danger{background:#ef4444;color:#fff;padding:4px 10px;font-size:0.78rem}.btn-danger:hover{opacity:0.8}
+    .btn-edit{background:#334155;color:#e2e8f0;padding:4px 10px;font-size:0.78rem;margin-right:4px}.btn-edit:hover{background:#475569}
+    .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;padding:24px 32px}
+    .stat{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:16px;text-align:center}
+    .stat-num{font-size:2rem;font-weight:800;color:#a78bfa}
+    .stat-label{font-size:0.8rem;color:#94a3b8;margin-top:4px}
+    .content{padding:0 32px 32px}
+    table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:10px;overflow:hidden}
+    th{background:#334155;padding:12px 14px;text-align:left;font-size:0.8rem;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8}
+    td{padding:11px 14px;font-size:0.88rem;border-bottom:1px solid #1e293b;background:#1e293b}
+    tr:hover td{background:#263044}
+    .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:0.72rem;font-weight:600}
+    .badge.active{background:#166534;color:#86efac}
+    .badge.retired{background:#374151;color:#9ca3af}
+    .badge.maintenance{background:#92400e;color:#fcd34d}
+    .badge.missing{background:#7f1d1d;color:#fca5a5}
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center}
+    .modal-overlay.open{display:flex}
+    .modal{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:28px;width:480px;max-width:95vw}
+    .modal h2{font-size:1.1rem;color:#a78bfa;margin-bottom:20px}
+    .form-row{margin-bottom:14px}
+    .form-row label{display:block;font-size:0.8rem;color:#94a3b8;margin-bottom:5px}
+    .form-row input,.form-row select{width:100%;padding:9px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:0.9rem;outline:none}
+    .form-row input:focus,.form-row select:focus{border-color:#a78bfa}
+    .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+    .empty{text-align:center;padding:60px;color:#475569}
+  </style>
+</head>
+<body>
+<header><span>📦</span><h1>IT Asset Management System</h1></header>
+<div class="topbar">
+  <input type="text" id="search" placeholder="Search assets..." oninput="renderTable()" style="flex:1;min-width:180px"/>
+  <select id="filterStatus" onchange="renderTable()">
+    <option value="">All Statuses</option>
+    <option>Active</option><option>Maintenance</option><option>Retired</option><option>Missing</option>
+  </select>
+  <select id="filterType" onchange="renderTable()">
+    <option value="">All Types</option>
+    <option>Laptop</option><option>Desktop</option><option>Monitor</option><option>Printer</option><option>Switch</option><option>Router</option><option>Server</option><option>Other</option>
+  </select>
+  <button class="btn btn-primary" onclick="openModal()">+ Add Asset</button>
+</div>
+<div class="stats" id="stats"></div>
+<div class="content">
+  <table>
+    <thead><tr>
+      <th>Asset Tag</th><th>Name</th><th>Type</th><th>Assigned To</th><th>Location</th><th>Status</th><th>Purchase Date</th><th>Actions</th>
+    </tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="modal-title">Add New Asset</h2>
+    <div class="form-row"><label>Asset Tag *</label><input id="f-tag" placeholder="e.g. ASSET-0042"/></div>
+    <div class="form-row"><label>Asset Name *</label><input id="f-name" placeholder="e.g. Dell Latitude 5520"/></div>
+    <div class="form-row"><label>Type *</label>
+      <select id="f-type"><option>Laptop</option><option>Desktop</option><option>Monitor</option><option>Printer</option><option>Switch</option><option>Router</option><option>Server</option><option>Other</option></select>
+    </div>
+    <div class="form-row"><label>Assigned To</label><input id="f-user" placeholder="Employee name or Unassigned"/></div>
+    <div class="form-row"><label>Location</label><input id="f-loc" placeholder="e.g. Office 2B, Warehouse"/></div>
+    <div class="form-row"><label>Status</label>
+      <select id="f-status"><option>Active</option><option>Maintenance</option><option>Retired</option><option>Missing</option></select>
+    </div>
+    <div class="form-row"><label>Purchase Date</label><input id="f-date" type="date"/></div>
+    <div class="form-row"><label>Serial Number</label><input id="f-serial" placeholder="e.g. SN-XYZ12345"/></div>
+    <div class="modal-actions">
+      <button class="btn" style="background:#334155;color:#e2e8f0" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAsset()">Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let assets = [
+  {id:1,tag:"ASSET-0001",name:"Dell Latitude 5520",type:"Laptop",user:"Sarah Johnson",loc:"Office 1A",status:"Active",date:"2022-06-15",serial:"SN-DL552001"},
+  {id:2,tag:"ASSET-0002",name:"HP EliteDesk 800",type:"Desktop",user:"Mark Thompson",loc:"Office 2B",status:"Active",date:"2021-11-03",serial:"SN-HP800002"},
+  {id:3,tag:"ASSET-0003",name:"Cisco Catalyst 2960",type:"Switch",user:"Network Rack A",loc:"Server Room",status:"Active",date:"2020-01-20",serial:"SN-CS296003"},
+  {id:4,tag:"ASSET-0004",name:"HP LaserJet Pro",type:"Printer",user:"Shared",loc:"Print Room",status:"Maintenance",date:"2019-08-10",serial:"SN-HPLJ004"},
+  {id:5,tag:"ASSET-0005",name:"Dell PowerEdge R740",type:"Server",user:"IT Dept",loc:"Server Room",status:"Active",date:"2021-03-01",serial:"SN-DLPE005"},
+  {id:6,tag:"ASSET-0006",name:"Lenovo ThinkPad X1",type:"Laptop",user:"Unassigned",loc:"Storage",status:"Retired",date:"2018-04-22",serial:"SN-LNX1006"},
+  {id:7,tag:"ASSET-0007",name:"LG UltraWide 34\"",type:"Monitor",user:"John Rivera",loc:"Office 3C",status:"Active",date:"2023-01-14",serial:"SN-LG34007"},
+  {id:8,tag:"ASSET-0008",name:"Cisco RV340 Router",type:"Router",user:"Network Rack B",loc:"Server Room",status:"Active",date:"2022-09-05",serial:"SN-CSRV008"},
+];
+let editId = null;
+let nextId = 9;
+
+function renderStats() {
+  const total = assets.length;
+  const active = assets.filter(a=>a.status==="Active").length;
+  const maint = assets.filter(a=>a.status==="Maintenance").length;
+  const retired = assets.filter(a=>a.status==="Retired").length;
+  document.getElementById("stats").innerHTML = [
+    {num:total,label:"Total Assets"},{num:active,label:"Active"},{num:maint,label:"In Maintenance"},{num:retired,label:"Retired"}
+  ].map(s=>`<div class="stat"><div class="stat-num">${s.num}</div><div class="stat-label">${s.label}</div></div>`).join("");
+}
+function renderTable() {
+  const q = document.getElementById("search").value.toLowerCase();
+  const st = document.getElementById("filterStatus").value;
+  const ty = document.getElementById("filterType").value;
+  const filtered = assets.filter(a=>{
+    const ms = !st || a.status===st;
+    const mt = !ty || a.type===ty;
+    const mq = !q || [a.tag,a.name,a.type,a.user,a.loc,a.serial].join(" ").toLowerCase().includes(q);
+    return ms&&mt&&mq;
+  });
+  const tbody = document.getElementById("tbody");
+  if(!filtered.length){tbody.innerHTML=`<tr><td colspan="8"><div class="empty">No assets found.</div></td></tr>`;return;}
+  tbody.innerHTML = filtered.map(a=>`
+    <tr>
+      <td><code style="color:#a78bfa">${a.tag}</code></td>
+      <td><strong>${a.name}</strong><br/><span style="color:#475569;font-size:.78rem">${a.serial}</span></td>
+      <td>${a.type}</td>
+      <td>${a.user}</td>
+      <td>${a.loc}</td>
+      <td><span class="badge ${a.status.toLowerCase()}">${a.status}</span></td>
+      <td>${a.date||"—"}</td>
+      <td>
+        <button class="btn btn-edit" onclick="editAsset(${a.id})">Edit</button>
+        <button class="btn btn-danger" onclick="deleteAsset(${a.id})">Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+function openModal(id=null){
+  editId=id;
+  document.getElementById("modal-title").textContent = id?"Edit Asset":"Add New Asset";
+  if(id){
+    const a = assets.find(x=>x.id===id);
+    document.getElementById("f-tag").value=a.tag;
+    document.getElementById("f-name").value=a.name;
+    document.getElementById("f-type").value=a.type;
+    document.getElementById("f-user").value=a.user;
+    document.getElementById("f-loc").value=a.loc;
+    document.getElementById("f-status").value=a.status;
+    document.getElementById("f-date").value=a.date;
+    document.getElementById("f-serial").value=a.serial;
+  } else {
+    ["f-tag","f-name","f-user","f-loc","f-serial"].forEach(id=>document.getElementById(id).value="");
+    document.getElementById("f-date").value="";
+    document.getElementById("f-type").value="Laptop";
+    document.getElementById("f-status").value="Active";
+  }
+  document.getElementById("modal").classList.add("open");
+}
+function closeModal(){document.getElementById("modal").classList.remove("open");editId=null;}
+function saveAsset(){
+  const tag=document.getElementById("f-tag").value.trim();
+  const name=document.getElementById("f-name").value.trim();
+  if(!tag||!name){alert("Asset Tag and Name are required.");return;}
+  const obj={tag,name,type:document.getElementById("f-type").value,user:document.getElementById("f-user").value||"Unassigned",loc:document.getElementById("f-loc").value||"—",status:document.getElementById("f-status").value,date:document.getElementById("f-date").value,serial:document.getElementById("f-serial").value||"—"};
+  if(editId){
+    const idx=assets.findIndex(a=>a.id===editId);
+    assets[idx]={...assets[idx],...obj};
+  } else {
+    assets.push({id:nextId++,...obj});
+  }
+  closeModal();renderStats();renderTable();
+}
+function editAsset(id){openModal(id);}
+function deleteAsset(id){if(confirm("Delete this asset?"))assets=assets.filter(a=>a.id!==id);renderStats();renderTable();}
+renderStats();renderTable();
+</script>
+</body>
+</html>
